@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>3D Parkour Ultimate - 30 Niveles</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { 
+            margin: 0; 
+            overflow: hidden; 
+            background: linear-gradient(to bottom, #0f0c29, #302b63, #24243e);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+        }
+        #menu {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, rgba(15,12,41,0.95), rgba(48,43,99,0.95));
+            display: flex; flex-direction: column;
+            align-items: center; overflow-y: auto; z-index: 10; color: white;
+            padding: 20px;
+        }
+        h1 {
+            font-size: 3.5em;
+            margin: 20px;
+            text-shadow: 0 0 20px #00d9ff, 0 0 40px #00d9ff;
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+        @keyframes glow {
+            from { text-shadow: 0 0 20px #00d9ff, 0 0 40px #00d9ff; }
+            to { text-shadow: 0 0 30px #00d9ff, 0 0 60px #00d9ff, 0 0 80px #00d9ff; }
+        }
+        .selector { margin: 20px; display: flex; gap: 15px; flex-wrap: wrap; justify-content: center; }
+        button {
+            padding: 15px 30px; cursor: pointer; border: 2px solid transparent;
+            border-radius: 10px; font-weight: bold; font-size: 16px; 
+            transition: all 0.3s; text-transform: uppercase;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+        .btn-start { 
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); 
+            color: white; font-size: 22px; margin-top: 20px; padding: 20px 50px;
+        }
+        .btn-start:hover { transform: scale(1.05); box-shadow: 0 8px 25px rgba(245,87,108,0.5); }
+        .color-btn {
+            width: 60px; height: 60px; border-radius: 50%; cursor: pointer;
+            border: 3px solid white; transition: all 0.3s;
+        }
+        .color-btn:hover { transform: scale(1.2); box-shadow: 0 0 20px currentColor; }
+        .color-btn.selected { border: 4px solid #ffd700; box-shadow: 0 0 25px #ffd700; }
+        
+        .level-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 15px;
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 20px;
+        }
+        .level-btn {
+            aspect-ratio: 1;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: 3px solid #fff;
+            border-radius: 15px;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.3s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .level-btn:hover:not(.locked) {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(102,126,234,0.5);
+        }
+        .level-btn.completed {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+        }
+        .level-btn.locked {
+            background: #555;
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+        .level-btn .level-num {
+            font-size: 32px;
+            margin-bottom: 5px;
+        }
+        .level-btn .level-status {
+            font-size: 12px;
+            opacity: 0.8;
+        }
+        .level-btn.locked::after {
+            content: "🔒";
+            position: absolute;
+            font-size: 40px;
+        }
+        .level-btn.completed::after {
+            content: "✓";
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            font-size: 20px;
+            color: #ffd700;
+        }
+        
+        #hud {
+            position: absolute; top: 0; left: 0; width: 100%; padding: 20px;
+            display: none; pointer-events: none; z-index: 5;
+        }
+        .hud-panel {
+            background: rgba(0,0,0,0.7); padding: 15px 25px; border-radius: 10px;
+            display: inline-block; margin: 10px; backdrop-filter: blur(10px);
+            border: 2px solid rgba(255,255,255,0.2);
+        }
+        .hud-left { float: left; }
+        .hud-right { float: right; text-align: right; }
+        .hud-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            font-size: 48px;
+            color: #ff4444;
+            font-weight: bold;
+            text-shadow: 0 0 10px #000;
+            display: none;
+        }
+        .hud-label { color: #00d9ff; font-size: 14px; margin-bottom: 5px; }
+        .hud-value { color: white; font-size: 24px; font-weight: bold; }
+        .hud-timer { color: #ffd700; }
+        .hud-level { color: #ff6b6b; }
+        
+        #victory {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9); display: none; flex-direction: column;
+            align-items: center; justify-content: center; z-index: 15; color: white;
+        }
+        .victory-title {
+            font-size: 5em; margin: 20px;
+            background: linear-gradient(45deg, #f093fb, #f5576c, #ffd700);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            animation: rainbow 3s ease infinite;
+        }
+        @keyframes rainbow {
+            0%, 100% { filter: hue-rotate(0deg); }
+            50% { filter: hue-rotate(360deg); }
+        }
+        .victory-stats {
+            font-size: 1.5em; margin: 10px; color: #00d9ff;
+        }
+        .btn-next, .btn-menu {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white; padding: 20px 50px; font-size: 20px;
+            margin: 10px;
+        }
+        #instructions {
+            position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+            background: rgba(0,0,0,0.7); padding: 15px 30px; border-radius: 10px;
+            color: white; font-size: 16px; display: none; backdrop-filter: blur(10px);
+            border: 2px solid rgba(255,255,255,0.2);
+        }
+        .key {
+            display: inline-block; background: #333; padding: 5px 10px;
+            border-radius: 5px; margin: 0 3px; border: 2px solid #666;
+        }
+        
+        #complete {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, rgba(17,153,142,0.95), rgba(56,239,125,0.95));
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 20; color: white;
+        }
+        .complete-title {
+            font-size: 6em; margin: 30px;
+            text-shadow: 0 0 30px rgba(255,255,255,0.8);
+            animation: bounce 1s ease infinite;
+        }
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+        .final-time {
+            font-size: 3em; margin: 20px;
+            background: white; color: #11998e; padding: 20px 40px;
+            border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        
+        #deathScreen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255,0,0,0.3); display: none;
+            align-items: center; justify-content: center; z-index: 12;
+            animation: fadeOut 1s ease-out;
+        }
+        @keyframes fadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="menu">
+        <h1>🎮 PARKOUR ULTIMATE</h1>
+        <p style="font-size: 1.2em; margin: 10px;">30 Niveles con Obstáculos Mortales</p>
+        <p style="color: #00d9ff; font-size: 1.1em;">Selecciona tu color:</p>
+        <div class="selector">
+            <button class="color-btn selected" style="background: #3498db;" data-color="0x3498db"></button>
+            <button class="color-btn" style="background: #e74c3c;" data-color="0xe74c3c"></button>
+            <button class="color-btn" style="background: #f1c40f;" data-color="0xf1c40f"></button>
+            <button class="color-btn" style="background: #2ecc71;" data-color="0x2ecc71"></button>
+            <button class="color-btn" style="background: #9b59b6;" data-color="0x9b59b6"></button>
+            <button class="color-btn" style="background: #e67e22;" data-color="0xe67e22"></button>
+        </div>
+        
+        <h2 style="margin-top: 30px;">Selecciona Nivel</h2>
+        <div class="level-grid" id="levelGrid"></div>
+        
+        <p style="margin-top: 30px; font-size: 1.1em;">
+            <span class="key">W A S D</span> Movimiento | 
+            <span class="key">ESPACIO</span> Saltar | 
+            <span class="key">R</span> Reiniciar |
+            <span class="key">ESC</span> Menú
+        </p>
+    </div>
+
+    <div id="hud">
+        <div class="hud-panel hud-left">
+            <div class="hud-label">NIVEL</div>
+            <div class="hud-value hud-level"><span id="levelNum">1</span>/30</div>
+        </div>
+        <div class="hud-panel hud-left" style="margin-left: 0;">
+            <div class="hud-label">MUERTES</div>
+            <div class="hud-value" style="color: #ff6b6b;"><span id="deathCount">0</span></div>
+        </div>
+        <div class="hud-panel hud-right">
+            <div class="hud-label">TIEMPO</div>
+            <div class="hud-value hud-timer" id="timer">00:00</div>
+        </div>
+        <div class="hud-center" id="hudCenter"></div>
+    </div>
+
+    <div id="instructions">
+        Alcanza la <span style="color: #ffd700;">⭐ META DORADA</span> evitando obstáculos mortales
+    </div>
+
+    <div id="victory">
+        <div class="victory-title">¡NIVEL COMPLETADO! 🎉</div>
+        <div class="victory-stats">Tiempo: <span id="levelTime">0.0s</span></div>
+        <div class="victory-stats">Muertes: <span id="levelDeaths">0</span></div>
+        <div class="victory-stats">Nivel <span id="victoryLevel">1</span> de 30</div>
+        <button class="btn-next" id="nextBtn">SIGUIENTE NIVEL ➜</button>
+        <button class="btn-menu" id="menuBtn">VOLVER AL MENÚ</button>
+    </div>
+
+    <div id="complete">
+        <div class="complete-title">🏆 ¡JUEGO COMPLETADO! 🏆</div>
+        <div class="final-time">Has conquistado los 30 niveles</div>
+        <div style="font-size: 1.5em; margin: 20px;">¡Eres un maestro del parkour!</div>
+        <button class="btn-start" onclick="location.reload()">JUGAR DE NUEVO</button>
+    </div>
+
+    <div id="deathScreen"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <script>
+        // --- SISTEMA DE GUARDADO ---
+        const SAVE_KEY = 'parkour_ultimate_save';
+        
+        function loadProgress() {
+            const saved = localStorage.getItem(SAVE_KEY);
+            if (saved) {
+                return JSON.parse(saved);
+            }
+            return { unlockedLevels: 1, completedLevels: [] };
+        }
+        
+        function saveProgress(unlockedLevels, completedLevels) {
+            localStorage.setItem(SAVE_KEY, JSON.stringify({
+                unlockedLevels,
+                completedLevels
+            }));
+        }
+        
+        let progress = loadProgress();
+        
+        // --- ESCENA Y RENDERIZADO ---
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.Fog(0x0f0c29, 10, 100);
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+
+        // --- ILUMINACIÓN ---
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+        scene.add(ambientLight);
+
+        const mainLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        mainLight.position.set(10, 20, 10);
+        mainLight.castShadow = true;
+        mainLight.shadow.mapSize.width = 2048;
+        mainLight.shadow.mapSize.height = 2048;
+        mainLight.shadow.camera.left = -50;
+        mainLight.shadow.camera.right = 50;
+        mainLight.shadow.camera.top = 50;
+        mainLight.shadow.camera.bottom = -50;
+        scene.add(mainLight);
+
+        const fillLight = new THREE.PointLight(0x00d9ff, 0.5, 50);
+        fillLight.position.set(-5, 10, 5);
+        scene.add(fillLight);
+
+        // --- JUGADOR ---
+        const playerGeo = new THREE.BoxGeometry(1, 1, 1);
+        const playerMat = new THREE.MeshStandardMaterial({ 
+            color: 0x3498db,
+            metalness: 0.3,
+            roughness: 0.7
+        });
+        const player = new THREE.Mesh(playerGeo, playerMat);
+        player.castShadow = true;
+        player.position.y = 2;
+        scene.add(player);
+
+        // Partículas
+        const particleGeo = new THREE.BufferGeometry();
+        const particleCount = 20;
+        const positions = new Float32Array(particleCount * 3);
+        for(let i = 0; i < particleCount * 3; i++) {
+            positions[i] = 0;
+        }
+        particleGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const particleMat = new THREE.PointsMaterial({ 
+            color: 0x3498db, 
+            size: 0.1, 
+            transparent: true,
+            opacity: 0.6
+        });
+        const particles = new THREE.Points(particleGeo, particleMat);
+        scene.add(particles);
+
+        // --- SISTEMA DE JUEGO ---
+        let currentLevel = 1;
+        let platforms = [];
+        let obstacles = [];
+        let finishPlatform = null;
+        let startTime = 0;
+        let playing = false;
+        let move = { f: 0, b: 0, l: 0, r: 0 };
+        let velocityY = 0;
+        let isGrounded = false;
+        let levelStartTime = 0;
+        let deathCount = 0;
+        let respawnPoint = { x: 0, y: 2, z: 0 };
+
+        // --- DISEÑOS DE NIVELES CON OBSTÁCULOS ---
+        const levelDesigns = [
+            // Nivel 1 - Tutorial
+            {
+                platforms: [{x:0, y:0, z:0, w:6, d:6}, {x:0, y:0, z:-8, w:4, d:4}, {x:0, y:0, z:-15, w:5, d:5}],
+                obstacles: []
+            },
+            // Nivel 2 - Primeros pinchos
+            {
+                platforms: [{x:0, y:0, z:0, w:5, d:5}, {x:0, y:1, z:-7, w:4, d:4}, {x:4, y:2, z:-12, w:3, d:3}, {x:0, y:3, z:-18, w:4, d:4}],
+                obstacles: [{type: 'spike', x: 0, y: 1.5, z: -7}]
+            },
+            // Nivel 3 - Láser estático
+            {
+                platforms: [{x:0, y:0, z:0, w:4, d:4}, {x:-4, y:1, z:-6, w:3, d:3}, {x:4, y:2, z:-11, w:3, d:3}, {x:0, y:3, z:-17, w:4, d:4}],
+                obstacles: [{type: 'laser', x: -4, y: 2, z: -6, horizontal: true}]
+            },
+            // Nivel 4 - Bola de fuego móvil
+            {
+                platforms: [{x:0, y:0, z:0, w:5, d:5}, {x:0, y:1, z:-5, w:4, d:4}, {x:0, y:2, z:-10, w:4, d:4}, {x:0, y:3, z:-16, w:5, d:5}],
+                obstacles: [{type: 'fireball', x: 0, y: 2.5, z: -10, pathX: 2.5}]
+            },
+            // Nivel 5 - Combinación
+            {
+                platforms: [{x:0, y:0, z:0, w:5, d:5}, {x:3, y:1, z:-6, w:2.5, d:2.5}, {x:-3, y:2, z:-11, w:2.5, d:2.5}, {x:0, y:3, z:-17, w:4, d:4}],
+                obstacles: [
+                    {type: 'spike', x: 3, y: 1.5, z: -6},
+                    {type: 'laser', x: -3, y: 3, z: -11, horizontal: false}
+                ]
+            },
+            // Nivel 6 - Saltos con láseres
+            {
+                platforms: [{x:0, y:0, z:0, w:5, d:5}, {x:0, y:2, z:-9, w:4, d:4}, {x:0, y:4, z:-18, w:5, d:5}],
+                obstacles: [
+                    {type: 'laser', x: 0, y: 3, z: -9, horizontal: true},
+                    {type: 'fireball', x: 0, y: 5, z: -18, pathZ: 3}
+                ]
+            },
+            // Nivel 7 - Campo de pinchos
+            {
+                platforms: [{x:0, y:0, z:0, w:5, d:5}, {x:4, y:1, z:-5, w:3, d:3}, {x:0, y:2, z:-10, w:3, d:3}, {x:-4, y:3, z:-15, w:4, d:4}],
+                obstacles: [
+                    {type: 'spike', x: 4, y: 1.5, z: -5},
+                    {type: 'spike', x: 0, y: 2.5, z: -10},
+                    {type: 'laser', x: -4, y: 4, z: -15, horizontal: true}
+                ]
+            },
+            // Nivel 8 - Pasillo de láseres
+            {
+                platforms: [{x:0, y:0, z:0, w:4, d:4}, {x:0, y:0, z:-5, w:3, d:3}, {x:0, y:0, z:-10, w:3, d:3}, {x:0, y:0, z:-16, w:4, d:4}],
+                obstacles: [
+                    {type: 'laser', x: 0, y: 2, z: -5, horizontal: false},
+                    {type: 'laser', x: 0, y: 2, z: -10, horizontal: true}
+                ]
+            },
+            // Nivel 9 - Torre con bolas de fuego
+            {
+                platforms: [{x:0, y:0, z:0, w:5, d:5}, {x:0, y:2, z:-3, w:4, d:4}, {x:0, y:4, z:-6, w:3, d:3}, {x:0, y:6, z:-9, w:4, d:4}],
+                obstacles: [
+                    {type: 'fireball', x: 0, y: 3, z: -3, pathX: 2},
+                    {type: 'fireball', x: 0, y: 5, z: -6, pathX: 1.5}
+                ]
+            },
+            // Nivel 10 - Zigzag mortal
+            {
+                platforms: [{x:0, y:0, z:0, w:4, d:4}, {x:5, y:1, z:-5, w:3, d:3}, {x:-5, y:2, z:-10, w:3, d:3}, {x:5, y:3, z:-15, w:3, d:3}, {x:0, y:4, z:-21, w:5, d:5}],
+                obstacles: [
+                    {type: 'spike', x: 5, y: 1.5, z: -5},
+                    {type: 'laser', x: -5, y: 3, z: -10, horizontal: true},
+                    {type: 'fireball', x: 5, y: 4, z: -15, pathZ: 2}
+                ]
+            },
+            // Nivel 11 - Precisión extrema
+            {
+                platforms: [{x:0, y:0, z:0, w:5, d:5}, {x:0, y:2, z:-6, w:2, d:2}, {x:3, y:4, z:-11, w:2, d:2}, {x:-3, y:6, z:-16, w:2, d:2}, {x:0, y:8, z:-22, w:4, d:4}],
+                obstacles: [
+                    {type: 'laser', x: 0, y: 3, z: -6, horizontal: false},
+                    {type: 'fireball', x: 3, y: 5, z: -11, pathX: 1.5},
+                    {type: 'spike', x: -3, y: 6.5, z: -16}
+                ]
+            },
+            // Nivel 12 - Ondas peligrosas
+            {
+                platforms: [{x:0, y:0, z:0, w:4, d:4}, {x:0, y:2, z:-5, w:3, d:3}, {x:0, y:1, z:-10, w:3, d:3}, {x:0, y:3, z:-15, w:3, d:3}, {x:0, y:4, z:-21, w:5, d:5}],
+                obstacles: [
+                    {type: 'fireball', x: 0, y: 3, z: -5, pathX: 2},
+                    {type: 'laser', x: 0, y: 2, z: -10, horizontal: true},
+                    {type: 'fireball', x: 0, y: 4, z: -15, pathZ: 2}
+                ]
+            },
+            // Nivel 13 - Cruz de fuego
+            {
+                platforms: [{x:0, y:0, z:0, w:4, d:4}, {x:0, y:2, z:-7, w:2.5, d:2.5}, {x:4, y:4, z:-7, w:2.5, d:2.5}, {x:-4, y:4, z:-7, w:2.5, d:2.5}, {x:0, y:6, z:-14, w:5, d:5}],
+                obstacles: [
+                    {type: 'laser', x: 0, y: 3, z: -7, horizontal: false},
+                    {type: 'fireball', x: 4, y: 5, z: -7, pathZ: 2},
+                    {type: 'fireball', x: -4, y: 5, z: -7, pathZ: 2},
+                    {type: 'spike', x: 0, y: 6.5, z: -14}
+                ]
+            },
+            // Nivel 14 - Hélice laser
+            {
+                platforms: [{x:0, y:0, z:0, w:4, d:4}, {x:4, y:1, z:-4, w:2.5, d:2.5}, {x:-4, y:2, z:-8, w:2.5, d:2.5}, {x:4, y:3, z:-12, w:2.5, d:2.5}, {x:0, y:5, z:-18, w:5, d:5}],
+                obstacles: [
+                    {type: 'laser', x: 4, y: 2, z: -4, horizontal: true},
+                    {type: 'laser', x: -4, y: 3, z: -8, horizontal: false},
+                    {type: 'laser', x: 4, y: 4, z: -12, horizontal: true}
+                ]
+            },
+            // Nivel 15 - Cascada de fuego
+            {
+                platforms: [{x:0, y:10, z:0, w:5, d:5}, {x:0, y:8, z:-4, w:4, d:4}, {x:0, y:6, z:-8, w:3, d:3}, {x:0, y:4, z:-12, w:3, d:3}, {x:0, y:2, z:-17, w:4, d:4}, {x:0, y:0, z:-23, w:5, d:5}],
+                obstacles: [
+                    {type: 'fireball', x: 0, y: 9, z: -4, pathX: 2},
+                    {type: 'fireball', x: 0, y: 7, z: -8, pathX: 1.5},
+                    {type: 'fireball', x: 0, y: 5, z: -12, pathX: 1.5},
+                    {type: 'spike', x: 0, y: 0.5, z: -23}
+                ]
+            },
+            // Nivel 16 - Estrella mortal
+            {
+                platforms: [{x:0, y:0, z:0, w:4, d:4}, {x:0, y:2, z:-6, w:2.5, d:2.5}, {x:4, y:3, z:-10, w:2, d:2}, {x:3, y:3, z:-15, w:2, d:2}, {x:-3, y:3, z:-15, w:2, d:2}, {x:-4, y:3, z:-10, w:2, d:2}, {x:0, y:5, z:-20, w:5, d:5}],
+                obstacles: [
+                    {type: 'laser', x: 0, y: 3, z: -6, horizontal: false},
+                    {type: 'spike', x: 4, y: 3.5, z: -10},
+                    {type: 'spike', x: -4, y: 3.5, z: -10},
+                    {type: 'fireball', x: 0, y: 6, z: -20, pathX: 3}
+                ]
+            },
+            // Nivel 17 - Caos total
+            {
+                platforms: [{x:0, y:0, z:0, w:4, d:4}, {x:3, y:2, z:-5, w:2.5, d:2.5}, {x:-3, y:4, z:-9, w:2.5, d:2.5}, {x:4, y:6, z:-13, w:2.5, d:2.5}, {x:0, y:8, z:-18, w:5, d:5}],
+                obstacles: [
+                    {type: 'fireball', x: 3, y: 3, z: -5, pathZ: 2},
+                    {type: 'laser', x: -3, y: 5, z: -9, horizontal: true},
+                    {type: 'spike', x: 4, y: 6.5, z: -13},
+                    {type: 'fireball', x: 0, y: 9, z: -18, pathX: 3}
+                ]
+            },
+            // Nivel 18 - Montaña rusa
+            {
+                platforms: [{x:0, y:0, z:0, w:5, d:5}, {x:0, y:3, z:-6, w:3, d:3}, {x:0, y:6, z:-12, w:3, d:3}, {x:0, y:9, z:-18, w:3, d:3}, {x:0, y:6, z:-24, w:3, d:3}, {x:0, y:3, z:-30, w:5, d:5}],
+                obstacles: [
+                    {type: 'laser', x: 0, y: 4, z: -6, horizontal: false},
+                    {type: 'fireball', x: 0, y: 7, z: -12, pathX: 2},
+                    {type: 'laser', x: 0, y: 10, z: -18, horizontal: true},
+                    {type: 'fireball', x: 0, y: 7, z: -24, pathZ: 2},
+                    {type: 'spike', x: 0, y: 3.5, z: -30}
+                ]
+            },
+            // Nivel 19 - El gran salto
+            {
+                platforms: [{x:0, y:0, z:0, w:5, d:5}, {x:0, y:8, z:-16, w:4, d:4}, {x:0, y:12, z:-28, w:6, d:6}],
+                obstacles: [
+                    {type: 'fireball', x: 0, y: 9, z: -16, pathX: 3},
+                    {type: 'laser', x: 0, y: 13, z: -28, horizontal: true}
+                ]
+            },
+            // Nivel 20 - Infierno
+            {
+                platforms: [{x:0, y:0, z:0, w:5, d:5}, {x:4, y:2, z:-6, w:2.5, d:2.5}, {x:-4, y:4, z:-11, w:2.5, d:2.5}, {x:5, y:6, z:-16, w:2.5, d:2.5}, {x:-5, y:8, z:-21, w:2.5, d:2.5}, {x:0, y:10, z:-26, w:3, d:3}, {x:0, y:13, z:-33, w:6, d:6}],
+                obstacles: [
+                    {type: 'spike', x: 4, y: 2.5, z: -6},
+                    {type: 'laser', x: -4, y: 5, z: -11, horizontal: true},
+                    {type: 'fireball', x: 5, y: 7, z: -16, pathZ: 2},
+                    {type: 'laser', x: -5, y: 9, z: -21, horizontal: false},
+                    {type: 'spike', x: 0, y: 10.5, z: -26},
+                    {type: 'fireball', x: 0, y: 14, z: -33, pathX: 3}
+                ]
+            },
+            // Nivel 21 - Laberinto láser
+            {
+                platforms: [{x:0, y:0, z:0, w:4, d:4}, {x:0, y:0, z:-5, w:2.5, d:2.5}, {x:3, y:1, z:-9, w:2.5, d:2.5}, {x:-3, y:2, z:-13, w:2.5, d:2.5}, {x:0, y:3, z:-18, w:5, d:5}],
+                obstacles: [
+                    {type: 'laser', x: 0, y: 1, z: -5, horizontal: false},
+                    {type: 'laser', x: 3, y: 2, z: -9, horizontal: true},
+                    {type: 'laser', x: -3, y: 3, z: -13, horizontal: false},
+                    {type: 'spike', x: 0, y: 3.5, z: -18}
+                ]
+            },
+            // Nivel 22 - Arena de fuego
+            {
+                platforms: [{x:0, y:0, z:0, w:6, d:6}, {x:0, y:2, z:-10, w:8, d:8}, {x:0, y:4, z:-21, w:6, d:6}],
+                obstacles: [
+                    {type: 'fireball', x: 3, y: 3, z: -10, pathX: 2.5},
+                    {type: 'fireball', x: -3, y: 3, z: -10, pathZ: 2.5},
+                    {type: 'fireball', x: 0, y: 3, z: -13, pathX: 2},
+                    {type: 'laser', x: 0, y: 5, z: -21, horizontal: true}
+                ]
+            },
+            // Nivel 23 - Espiral mortal
+            {
+                platforms: [{x:0, y:0, z:0, w:4, d:4}, {x:3.5, y:1, z:-3, w:2.5, d:2.5}, {x:3.5, y:2, z:-7, w:2.5, d:2.5}, {x:0, y:3, z:-10, w:2.5, d:2.5}, {x:-3.5, y:4, z:-7, w:2.5, d:2.5}, {x:-3.5, y:5, z:-3, w:2.5, d:2.5}, {x:0, y:6, z:0, w:5, d:5}],
+                obstacles: [
+                    {type: 'spike', x: 3.5, y: 1.5, z: -3},
+                    {type: 'laser', x: 3.5, y: 3, z: -7, horizontal: false},
+                    {type: 'fireball', x: 0, y: 4, z: -10, pathZ: 2},
+                    {type: 'laser', x: -3.5, y: 5, z: -7, horizontal: true},
+                    {type: 'spike', x: -3.5, y: 5.5, z: -3}
+                ]
+            },
+            // Nivel 24 - Torre del caos
+            {
+                platforms: [{x:0, y:0, z:0, w:5, d:5}, {x:0, y:3, z:-3, w:3.5, d:3.5}, {x:0, y:6, z:-6, w:2.5, d:2.5}, {x:0, y:9, z:-9, w:3.5, d:3.5}, {x:0, y:12, z:-12, w:5, d:5}],
+                obstacles: [
+                    {type: 'fireball', x: 0, y: 4, z: -3, pathX: 2},
+                    {type: 'laser', x: 0, y: 7, z: -6, horizontal: false},
+                    {type: 'spike', x: 0, y: 9.5, z: -9},
+                    {type: 'fireball', x: 0, y: 13, z: -12, pathX: 2.5},
+                    {type: 'laser', x: 0, y: 13, z: -12, horizontal: true}
+                ]
+            },
+            // Nivel 25 - Puente del peligro
+            {
+                platforms: [{x:0, y:0, z:0, w:4, d:4}, {x:0, y:2, z:-5, w:2, d:2}, {x:0, y:2, z:-9, w:2, d:2}, {x:0, y:2, z:-13, w:2, d:2}, {x:0, y:2, z:-17, w:2, d:2}, {x:0, y:4, z:-23, w:5, d:5}],
+                obstacles: [
+                    {type: 'laser', x: 0, y: 3, z: -5, horizontal: false},
+                    {type: 'fireball', x: 0, y: 3, z: -9, pathX: 1},
+                    {type: 'laser', x: 0, y: 3, z: -13, horizontal: false},
+                    {type: 'fireball', x: 0, y: 3, z: -17, pathZ: 1},
+                    {type: 'spike', x: 0, y: 4.5, z: -23}
+                ]
+            },
+            // Nivel 26 - Saltos desafiantes
+            {
+                platforms: [{x:0, y:0, z:0, w:4, d:4}, {x:0, y:4, z:-10, w:3, d:3}, {x:4, y:7, z:-17, w:3, d:3}, {x:-4, y:10, z:-24, w:3, d:3}, {x:0, y:13, z:-31, w:5, d:5}],
+                obstacles: [
+                    {type: 'fireball', x: 0, y: 5, z: -10, pathX: 2},
+                    {type: 'laser', x: 4, y: 8, z: -17, horizontal: true},
+                    {type: 'fireball', x: -4, y: 11, z: -24, pathZ: 2},
+                    {type: 'laser', x: 0, y: 14, z: -31, horizontal: false}
+                ]
+            },
+            // Nivel 27 - Matriz mortal
+            {
+                platforms: [{x:0, y:0, z:0, w:5, d:5}, {x:3, y:2, z:-6, w:2.5, d:2.5}, {x:-3, y:2, z:-6, w:2.5, d:2.5}, {x:0, y:4, z:-12, w:2.5, d:2.5}, {x:3.5, y:6, z:-18, w:2.5, d:2.5}, {x:-3.5, y:6, z:-18, w:2.5, d:2.5}, {x:0, y:8, z:-24, w:6, d:6}],
+                obstacles: [
+                    {type: 'laser', x: 3, y: 3, z: -6, horizontal: false},
+                    {type: 'laser', x: -3, y: 3, z: -6, horizontal: true},
+                    {type: 'fireball', x: 0, y: 5, z: -12, pathX: 2},
+                    {type: 'spike', x: 3.5, y: 6.5, z: -18},
+                    {type: 'spike', x: -3.5, y: 6.5, z: -18},
+                    {type: 'fireball', x: 0, y: 9, z: -24, pathX: 3}
+                ]
+            },
+            // Nivel 28 - Vórtice
+            {
+                platforms: [{x:0, y:0, z:0, w:5, d:5}, {x:5, y:2, z:-5, w:2.5, d:2.5}, {x:5, y:4, z:-10, w:2.5, d:2.5}, {x:0, y:6, z:-15, w:2.5, d:2.5}, {x:-5, y:8, z:-10, w:2.5, d:2.5}, {x:-5, y:10, z:-5, w:2.5, d:2.5}, {x:0, y:12, z:0, w:6, d:6}],
+                obstacles: [
+                    {type: 'fireball', x: 5, y: 3, z: -5, pathZ: 2},
+                    {type: 'laser', x: 5, y: 5, z: -10, horizontal: true},
+                    {type: 'spike', x: 0, y: 6.5, z: -15},
+                    {type: 'laser', x: -5, y: 9, z: -10, horizontal: false},
+                    {type: 'fireball', x: -5, y: 11, z: -5, pathX: 2},
+                    {type: 'spike', x: 0, y: 12.5, z: 0}
+                ]
+            },
+            // Nivel 29 - Apocalipsis
+            {
+                platforms: [{x:0, y:0, z:0, w:5, d:5}, {x:4, y:2, z:-5, w:2.5, d:2.5}, {x:-4, y:4, z:-10, w:2.5, d:2.5}, {x:4, y:6, z:-15, w:2.5, d:2.5}, {x:-4, y:8, z:-20, w:2.5, d:2.5}, {x:0, y:10, z:-25, w:2.5, d:2.5}, {x:0, y:13, z:-31, w:3.5, d:3.5}, {x:0, y:16, z:-38, w:6, d:6}],
+                obstacles: [
+                    {type: 'spike', x: 4, y: 2.5, z: -5},
+                    {type: 'laser', x: -4, y: 5, z: -10, horizontal: true},
+                    {type: 'fireball', x: 4, y: 7, z: -15, pathZ: 2},
+                    {type: 'laser', x: -4, y: 9, z: -20, horizontal: false},
+                    {type: 'fireball', x: 0, y: 11, z: -25, pathX: 1.5},
+                    {type: 'spike', x: 0, y: 13.5, z: -31},
+                    {type: 'laser', x: 0, y: 17, z: -38, horizontal: true},
+                    {type: 'fireball', x: 3, y: 17, z: -38, pathZ: 2.5},
+                    {type: 'fireball', x: -3, y: 17, z: -38, pathZ: 2.5}
+                ]
+            },
+            // Nivel 30 - El Final Definitivo
+            {
+                platforms: [{x:0, y:0, z:0, w:6, d:6}, {x:4, y:2, z:-7, w:2.5, d:2.5}, {x:-4, y:5, z:-13, w:2.5, d:2.5}, {x:5, y:8, z:-19, w:2.5, d:2.5}, {x:-5, y:11, z:-25, w:2.5, d:2.5}, {x:0, y:14, z:-31, w:3, d:3}, {x:0, y:17, z:-37, w:3.5, d:3.5}, {x:0, y:20, z:-44, w:7, d:7}],
+                obstacles: [
+                    {type: 'fireball', x: 4, y: 3, z: -7, pathX: 2},
+                    {type: 'laser', x: 4, y: 3, z: -7, horizontal: false},
+                    {type: 'spike', x: -4, y: 5.5, z: -13},
+                    {type: 'fireball', x: -4, y: 6, z: -13, pathZ: 2},
+                    {type: 'laser', x: 5, y: 9, z: -19, horizontal: true},
+                    {type: 'fireball', x: 5, y: 9, z: -19, pathX: 1.5},
+                    {type: 'spike', x: -5, y: 11.5, z: -25},
+                    {type: 'laser', x: -5, y: 12, z: -25, horizontal: false},
+                    {type: 'fireball', x: 0, y: 15, z: -31, pathX: 2},
+                    {type: 'fireball', x: 0, y: 15, z: -31, pathZ: 2},
+                    {type: 'laser', x: 0, y: 18, z: -37, horizontal: true},
+                    {type: 'spike', x: 0, y: 17.5, z: -37},
+                    {type: 'fireball', x: 3, y: 21, z: -44, pathX: 3},
+                    {type: 'fireball', x: -3, y: 21, z: -44, pathZ: 3},
+                    {type: 'laser', x: 0, y: 21, z: -44, horizontal: false}
+                ]
+            }
+        ];
+
+        function clearLevel() {
+            platforms.forEach(p => scene.remove(p));
+            platforms = [];
+            obstacles.forEach(o => {
+                if(o.mesh) scene.remove(o.mesh);
+                if(o.glow) scene.remove(o.glow);
+            });
+            obstacles = [];
+            if(finishPlatform) {
+                scene.remove(finishPlatform);
+                finishPlatform = null;
+            }
+        }
+
+        function createPlatform(x, y, z, w, d, isFinish = false) {
+            const geo = new THREE.BoxGeometry(w, 0.5, d);
+            const mat = new THREE.MeshStandardMaterial({ 
+                color: isFinish ? 0xffd700 : 0x2c3e50,
+                metalness: isFinish ? 0.8 : 0.3,
+                roughness: isFinish ? 0.2 : 0.7
+            });
+            const p = new THREE.Mesh(geo, mat);
+            p.position.set(x, y, z);
+            p.receiveShadow = true;
+            p.castShadow = true;
+            scene.add(p);
+            
+            if(isFinish) {
+                const glowGeo = new THREE.BoxGeometry(w + 0.5, 1, d + 0.5);
+                const glowMat = new THREE.MeshBasicMaterial({ 
+                    color: 0xffd700,
+                    transparent: true,
+                    opacity: 0.2,
+                    wireframe: true
+                });
+                const glow = new THREE.Mesh(glowGeo, glowMat);
+                glow.position.copy(p.position);
+                scene.add(glow);
+                platforms.push(glow);
+            }
+            
+            return p;
+        }
+
+        function createObstacle(obstacle) {
+            const obs = { ...obstacle, time: 0 };
+            
+            if(obstacle.type === 'spike') {
+                // Pinchos
+                const geo = new THREE.ConeGeometry(0.3, 1, 4);
+                const mat = new THREE.MeshStandardMaterial({ color: 0xff0000, emissive: 0xff0000, emissiveIntensity: 0.5 });
+                obs.mesh = new THREE.Mesh(geo, mat);
+                obs.mesh.position.set(obstacle.x, obstacle.y, obstacle.z);
+                obs.mesh.rotation.x = Math.PI;
+                scene.add(obs.mesh);
+                
+            } else if(obstacle.type === 'laser') {
+                // Láseres
+                const length = obstacle.horizontal ? 6 : 4;
+                const geo = obstacle.horizontal 
+                    ? new THREE.BoxGeometry(length, 0.1, 0.1)
+                    : new THREE.BoxGeometry(0.1, length, 0.1);
+                const mat = new THREE.MeshBasicMaterial({ color: 0x00ff00, transparent: true, opacity: 0.7 });
+                obs.mesh = new THREE.Mesh(geo, mat);
+                obs.mesh.position.set(obstacle.x, obstacle.y, obstacle.z);
+                scene.add(obs.mesh);
+                
+                // Glow del láser
+                const glowGeo = obstacle.horizontal
+                    ? new THREE.BoxGeometry(length, 0.3, 0.3)
+                    : new THREE.BoxGeometry(0.3, length, 0.3);
+                const glowMat = new THREE.MeshBasicMaterial({ color: 0x00ff00, transparent: true, opacity: 0.2 });
+                obs.glow = new THREE.Mesh(glowGeo, glowMat);
+                obs.glow.position.copy(obs.mesh.position);
+                scene.add(obs.glow);
+                
+            } else if(obstacle.type === 'fireball') {
+                // Bolas de fuego
+                const geo = new THREE.SphereGeometry(0.5, 16, 16);
+                const mat = new THREE.MeshStandardMaterial({ 
+                    color: 0xff4500, 
+                    emissive: 0xff4500, 
+                    emissiveIntensity: 0.8 
+                });
+                obs.mesh = new THREE.Mesh(geo, mat);
+                obs.mesh.position.set(obstacle.x, obstacle.y, obstacle.z);
+                obs.startX = obstacle.x;
+                obs.startZ = obstacle.z;
+                scene.add(obs.mesh);
+                
+                // Glow de la bola de fuego
+                const glowGeo = new THREE.SphereGeometry(0.7, 16, 16);
+                const glowMat = new THREE.MeshBasicMaterial({ 
+                    color: 0xff6600, 
+                    transparent: true, 
+                    opacity: 0.3 
+                });
+                obs.glow = new THREE.Mesh(glowGeo, glowMat);
+                obs.glow.position.copy(obs.mesh.position);
+                scene.add(obs.glow);
+            }
+            
+            return obs;
+        }
+
+        function updateObstacles(delta) {
+            obstacles.forEach(obs => {
+                obs.time += delta;
+                
+                if(obs.type === 'fireball') {
+                    if(obs.pathX) {
+                        obs.mesh.position.x = obs.startX + Math.sin(obs.time * 2) * obs.pathX;
+                    }
+                    if(obs.pathZ) {
+                        obs.mesh.position.z = obs.startZ + Math.sin(obs.time * 2) * obs.pathZ;
+                    }
+                    if(obs.glow) {
+                        obs.glow.position.copy(obs.mesh.position);
+                    }
+                    obs.mesh.rotation.y += 0.05;
+                }
+                
+                if(obs.type === 'laser' && obs.glow) {
+                    obs.glow.material.opacity = 0.2 + Math.sin(obs.time * 3) * 0.1;
+                }
+            });
+        }
+
+        function checkObstacleCollision() {
+            const playerBox = new THREE.Box3().setFromObject(player);
+            
+            for(let obs of obstacles) {
+                if(!obs.mesh) continue;
+                
+                const obsBox = new THREE.Box3().setFromObject(obs.mesh);
+                if(playerBox.intersectsBox(obsBox)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function killPlayer() {
+            deathCount++;
+            document.getElementById('deathCount').textContent = deathCount;
+            
+            // Efecto de muerte
+            const deathScreen = document.getElementById('deathScreen');
+            deathScreen.style.display = 'flex';
+            setTimeout(() => {
+                deathScreen.style.display = 'none';
+            }, 1000);
+            
+            // Mostrar mensaje en HUD
+            const hudCenter = document.getElementById('hudCenter');
+            hudCenter.textContent = '💀 ¡MUERTO!';
+            hudCenter.style.display = 'block';
+            setTimeout(() => {
+                hudCenter.style.display = 'none';
+            }, 1500);
+            
+            // Respawn
+            player.position.copy(respawnPoint);
+            velocityY = 0;
+        }
+
+        function loadLevel(levelNum) {
+            clearLevel();
+            deathCount = 0;
+            document.getElementById('deathCount').textContent = '0';
+            
+            const design = levelDesigns[levelNum - 1];
+            
+            // Crear plataformas
+            design.platforms.forEach(data => {
+                const plat = createPlatform(data.x, data.y, data.z, data.w, data.d, false);
+                platforms.push(plat);
+            });
+            
+            // Crear obstáculos
+            design.obstacles.forEach(obsData => {
+                const obs = createObstacle(obsData);
+                obstacles.push(obs);
+            });
+            
+            // Plataforma final
+            const lastPlat = design.platforms[design.platforms.length - 1];
+            finishPlatform = createPlatform(lastPlat.x, lastPlat.y + 1, lastPlat.z - 8, 5, 5, true);
+            platforms.push(finishPlatform);
+            
+            // Resetear jugador
+            respawnPoint = { x: 0, y: 2, z: 0 };
+            player.position.set(0, 2, 0);
+            velocityY = 0;
+            
+            document.getElementById('levelNum').textContent = levelNum;
+            
+            // Colores de fondo
+            const bgColors = [
+                0x87ceeb, 0x4a90e2, 0x7b68ee, 0xff6b9d, 0x00ced1,
+                0x9370db, 0xff7f50, 0x20b2aa, 0xdda0dd, 0x4169e1,
+                0xff69b4, 0x32cd32, 0xff4500, 0x9932cc, 0x00fa9a,
+                0xff1493, 0x1e90ff, 0xff8c00, 0x8a2be2, 0x00ffff,
+                0xff69b4, 0x4169e1, 0x00ced1, 0xff4500, 0x9370db,
+                0x32cd32, 0xff1493, 0x8a2be2, 0xff7f50, 0x00fa9a
+            ];
+            scene.background = new THREE.Color(bgColors[levelNum - 1]);
+            scene.fog.color = new THREE.Color(bgColors[levelNum - 1]);
+        }
+
+        function showVictory() {
+            playing = false;
+            const levelTime = ((Date.now() - levelStartTime) / 1000).toFixed(1);
+            document.getElementById('levelTime').textContent = levelTime + 's';
+            document.getElementById('levelDeaths').textContent = deathCount;
+            document.getElementById('victoryLevel').textContent = currentLevel;
+            document.getElementById('victory').style.display = 'flex';
+            
+            // Desbloquear siguiente nivel
+            if(currentLevel < 30 && currentLevel >= progress.unlockedLevels) {
+                progress.unlockedLevels = currentLevel + 1;
+            }
+            
+            // Marcar nivel como completado
+            if(!progress.completedLevels.includes(currentLevel)) {
+                progress.completedLevels.push(currentLevel);
+            }
+            
+            saveProgress(progress.unlockedLevels, progress.completedLevels);
+        }
+
+        function showComplete() {
+            playing = false;
+            document.getElementById('complete').style.display = 'flex';
+        }
+
+        function returnToMenu() {
+            playing = false;
+            document.getElementById('victory').style.display = 'none';
+            document.getElementById('hud').style.display = 'none';
+            document.getElementById('menu').style.display = 'flex';
+            clearLevel();
+            renderLevelGrid();
+        }
+
+        // --- CREAR GRID DE NIVELES ---
+        function renderLevelGrid() {
+            const grid = document.getElementById('levelGrid');
+            grid.innerHTML = '';
+            
+            for(let i = 1; i <= 30; i++) {
+                const btn = document.createElement('button');
+                btn.className = 'level-btn';
+                
+                if(i > progress.unlockedLevels) {
+                    btn.classList.add('locked');
+                } else if(progress.completedLevels.includes(i)) {
+                    btn.classList.add('completed');
+                }
+                
+                btn.innerHTML = `<div class="level-num">${i}</div>`;
+                
+                if(i <= progress.unlockedLevels) {
+                    btn.addEventListener('click', () => startLevel(i));
+                }
+                
+                grid.appendChild(btn);
+            }
+        }
+
+        function startLevel(levelNum) {
+            currentLevel = levelNum;
+            document.getElementById('menu').style.display = 'none';
+            document.getElementById('hud').style.display = 'block';
+            document.getElementById('instructions').style.display = 'block';
+            playing = true;
+            loadLevel(currentLevel);
+            startTime = Date.now();
+            levelStartTime = Date.now();
+            
+            setTimeout(() => {
+                document.getElementById('instructions').style.display = 'none';
+            }, 5000);
+        }
+
+        // --- EVENT LISTENERS ---
+        document.querySelectorAll('.color-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const colorHex = parseInt(this.dataset.color);
+                player.material.color.setHex(colorHex);
+                particleMat.color.setHex(colorHex);
+                
+                document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('selected'));
+                this.classList.add('selected');
+            });
+        });
+
+        document.getElementById('nextBtn').addEventListener('click', function() {
+            document.getElementById('victory').style.display = 'none';
+            
+            if(currentLevel >= 30) {
+                showComplete();
+                return;
+            }
+            
+            currentLevel++;
+            loadLevel(currentLevel);
+            playing = true;
+            levelStartTime = Date.now();
+            document.getElementById('hud').style.display = 'block';
+        });
+
+        document.getElementById('menuBtn').addEventListener('click', returnToMenu);
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Escape') {
+                if(playing) {
+                    returnToMenu();
+                }
+                return;
+            }
+            
+            if(!playing) return;
+            
+            if (e.code === 'KeyW') move.f = 1;
+            if (e.code === 'KeyS') move.b = 1;
+            if (e.code === 'KeyA') move.l = 1;
+            if (e.code === 'KeyD') move.r = 1;
+            if (e.code === 'Space' && isGrounded) {
+                velocityY = 0.25;
+                isGrounded = false;
+            }
+            if (e.code === 'KeyR') {
+                player.position.copy(respawnPoint);
+                velocityY = 0;
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'KeyW') move.f = 0;
+            if (e.code === 'KeyS') move.b = 0;
+            if (e.code === 'KeyA') move.l = 0;
+            if (e.code === 'KeyD') move.r = 0;
+        });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // --- GAME LOOP ---
+        let lastTime = Date.now();
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            const now = Date.now();
+            const delta = (now - lastTime) / 1000;
+            lastTime = now;
+
+            if (playing) {
+                const speed = 0.15;
+                player.position.z -= (move.f - move.b) * speed;
+                player.position.x -= (move.l - move.r) * speed;
+
+                if(move.f || move.b || move.l || move.r) {
+                    player.rotation.y += 0.1;
+                    player.rotation.x += 0.05;
+                }
+
+                velocityY -= 0.012;
+                player.position.y += velocityY;
+
+                // Actualizar obstáculos
+                updateObstacles(delta);
+                
+                // Colisión con obstáculos
+                if(checkObstacleCollision()) {
+                    killPlayer();
+                }
+
+                // Colisiones con plataformas
+                isGrounded = false;
+                platforms.forEach(p => {
+                    const boxP = new THREE.Box3().setFromObject(p);
+                    const boxPlayer = new THREE.Box3().setFromObject(player);
+
+                    if (boxP.intersectsBox(boxPlayer) && velocityY <= 0) {
+                        player.position.y = p.position.y + 0.75;
+                        velocityY = 0;
+                        isGrounded = true;
+                        
+                        if(p === finishPlatform) {
+                            showVictory();
+                        }
+                    }
+                });
+
+                // Partículas
+                const positions = particles.geometry.attributes.position.array;
+                for(let i = positions.length - 3; i >= 3; i -= 3) {
+                    positions[i] = positions[i - 3];
+                    positions[i + 1] = positions[i - 2];
+                    positions[i + 2] = positions[i - 1];
+                }
+                positions[0] = player.position.x + (Math.random() - 0.5) * 0.5;
+                positions[1] = player.position.y + (Math.random() - 0.5) * 0.5;
+                positions[2] = player.position.z + (Math.random() - 0.5) * 0.5;
+                particles.geometry.attributes.position.needsUpdate = true;
+
+                // Caída
+                if (player.position.y < -20) {
+                    killPlayer();
+                }
+
+                // Cámara
+                const targetCamPos = new THREE.Vector3(
+                    player.position.x + 5, 
+                    player.position.y + 6, 
+                    player.position.z + 10
+                );
+                camera.position.lerp(targetCamPos, 0.1);
+                camera.lookAt(player.position);
+                
+                fillLight.position.set(player.position.x, player.position.y + 5, player.position.z);
+                
+                // Timer
+                const elapsed = Math.floor((Date.now() - startTime) / 1000);
+                const minutes = Math.floor(elapsed / 60);
+                const seconds = elapsed % 60;
+                document.getElementById('timer').textContent = 
+                    `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                
+            } else {
+                const time = Date.now() * 0.001;
+                camera.position.x = Math.sin(time * 0.3) * 8;
+                camera.position.y = 5;
+                camera.position.z = Math.cos(time * 0.3) * 8;
+                camera.lookAt(0, 0, 0);
+                player.rotation.y += 0.01;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // Inicializar
+        renderLevelGrid();
+        animate();
+    </script>
+</body>
+</html>
